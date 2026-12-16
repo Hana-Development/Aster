@@ -1,0 +1,20 @@
+package org.hanayori.aster.database.sql;
+
+import org.hanayori.aster.database.sql.logger.Logger;
+
+import java.sql.Connection;
+
+/**
+ * Unpooled MariaDB connection. Prefer {@link HikariDatabaseConnection} on a server.
+ */
+public class MariaDbConnection extends DatabaseConnection {
+
+    public MariaDbConnection(DatabaseConfiguration databaseConfiguration, Logger logger) {
+        super(databaseConfiguration, logger);
+    }
+
+    @Override
+    public Connection connectToDatabase() throws Exception {
+        return this.openDriverConnection();
+    }
+}

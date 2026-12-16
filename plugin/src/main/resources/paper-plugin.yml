@@ -1,0 +1,20 @@
+name: Aster
+version: '${version}'
+
+main: org.hanayori.aster.AsterPlugin
+api-version: '1.21.11'
+load: POSTWORLD
+folia-supported: true
+
+authors: [ Lotiny ]
+
+dependencies:
+  server:
+    packetevents:
+      load: BEFORE
+      required: true
+      join-classpath: true
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true
