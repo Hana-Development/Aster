@@ -1,9 +1,6 @@
-import com.vanniktech.maven.publish.MavenPublishBaseExtension
-
 plugins {
     id("io.freefair.lombok") version "9.8.3" apply false
     id("com.gradleup.shadow") version "9.6.1" apply false
-    id("com.vanniktech.maven.publish") version "0.37.0" apply false
 }
 
 val asterModules = listOf(
@@ -22,10 +19,12 @@ val asterModules = listOf(
 configure(asterModules.map { project(":$it") }) {
     pluginManager.apply("java-library")
     pluginManager.apply("io.freefair.lombok")
-    pluginManager.apply("com.vanniktech.maven.publish")
+    pluginManager.apply("maven-publish")
 
     extensions.configure<JavaPluginExtension> {
         toolchain.languageVersion = JavaLanguageVersion.of(21)
+        withSourcesJar()
+        withJavadocJar()
     }
 
     dependencies {
@@ -56,14 +55,18 @@ configure(asterModules.map { project(":$it") }) {
         options.compilerArgs.add("-parameters")
     }
 
-    extensions.configure<MavenPublishBaseExtension> {
-        coordinates(group.toString(), "aster-$name", version.toString())
-        pom { description = "Aster $name module." }
+    val moduleName = project.name
+    extensions.configure<PublishingExtension> {
+        publications {
+            create<MavenPublication>("maven") {
+                from(components["java"])
+                artifactId = "aster-$moduleName"
+                pom {
+                    description = "Aster $moduleName module."
+                }
+            }
+        }
     }
-}
-
-val localPublishOnly = gradle.startParameter.taskNames.let { tasks ->
-    tasks.isNotEmpty() && tasks.all { it.contains("MavenLocal") }
 }
 
 allprojects {
@@ -72,42 +75,38 @@ allprojects {
         (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
     }
 
-    plugins.withId("com.vanniktech.maven.publish") {
-        extensions.configure<MavenPublishBaseExtension> {
-            publishToMavenCentral(automaticRelease = true)
-            if (!localPublishOnly) {
-                signAllPublications()
+    plugins.withId("maven-publish") {
+        extensions.configure<PublishingExtension> {
+            repositories {
+                maven {
+                    name = "staging"
+                    url = rootProject.layout.buildDirectory.dir("staging-repo").get().asFile.toURI()
+                }
             }
 
-            pom {
-                name = "Aster"
-                url = "https://github.com/Hana-Development/Aster"
-
-                licenses {
-                    license {
-                        name = "MIT License"
-                        url = "https://opensource.org/licenses/MIT"
-                    }
-                }
-                developers {
-                    developer {
-                        id = "Lotiny"
-                        name = "Lotiny"
-                        url = "https://github.com/Lotiny"
-                    }
-                }
-                scm {
+            publications.withType<MavenPublication>().configureEach {
+                pom {
+                    name = "Aster"
                     url = "https://github.com/Hana-Development/Aster"
-                    connection = "scm:git:https://github.com/Hana-Development/Aster.git"
-                    developerConnection = "scm:git:ssh://git@github.com/Hana-Development/Aster.git"
-                }
-            }
-        }
 
-        plugins.withId("signing") {
-            if (!providers.gradleProperty("signingInMemoryKey").isPresent) {
-                extensions.configure<SigningExtension> {
-                    useGpgCmd()
+                    licenses {
+                        license {
+                            name = "MIT License"
+                            url = "https://opensource.org/licenses/MIT"
+                        }
+                    }
+                    developers {
+                        developer {
+                            id = "Lotiny"
+                            name = "Lotiny"
+                            url = "https://github.com/Lotiny"
+                        }
+                    }
+                    scm {
+                        url = "https://github.com/Hana-Development/Aster"
+                        connection = "scm:git:https://github.com/Hana-Development/Aster.git"
+                        developerConnection = "scm:git:ssh://git@github.com/Hana-Development/Aster.git"
+                    }
                 }
             }
         }

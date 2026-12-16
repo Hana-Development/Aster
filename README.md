@@ -6,7 +6,7 @@ messaging, movement listeners and logging.
 ## Installation
 
 Put the Aster jar in the server's `plugins/` folder: it ships every module. Your plugin uses the Aster Gradle
-plugin, from [Maven Central](https://central.sonatype.com/namespace/org.hanayori). Replace `VERSION` with the
+plugin, from `https://repo.hanayori.org/releases`. Replace `VERSION` with the
 latest release.
 
 ### Gradle (Kotlin DSL)
@@ -19,6 +19,7 @@ plugins {
 
 repositories {
     mavenCentral()
+    maven("https://repo.hanayori.org/releases")
     maven("https://repo.papermc.io/repository/maven-public/")
 }
 
@@ -48,6 +49,7 @@ plugins {
 
 repositories {
     mavenCentral()
+    maven { url 'https://repo.hanayori.org/releases' }
     maven { url 'https://repo.papermc.io/repository/maven-public/' }
 }
 
@@ -67,12 +69,12 @@ dependencies {
 }
 ```
 
-The plugin is on Maven Central, not the Gradle Plugin Portal, so add it to `settings.gradle(.kts)`:
+The plugin is hosted on `https://repo.hanayori.org/releases`, not the Gradle Plugin Portal, so add it to `settings.gradle(.kts)`:
 
 ```kotlin
 pluginManagement {
     repositories {
-        mavenCentral()
+        maven("https://repo.hanayori.org/releases")
         gradlePluginPortal()
     }
 }

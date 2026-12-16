@@ -1,6 +1,6 @@
 # gradle-plugin
 
-Plugin id `org.hanayori.aster`, published to Maven Central (add `mavenCentral()` to `pluginManagement.repositories`).
+Plugin id `org.hanayori.aster`, published to `https://repo.hanayori.org/releases` (add `maven("https://repo.hanayori.org/releases")` to `pluginManagement.repositories`).
 
 ```kotlin
 plugins {

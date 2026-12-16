@@ -1,6 +1,11 @@
 plugins {
     id("java-gradle-plugin")
-    id("com.vanniktech.maven.publish")
+    id("maven-publish")
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
 }
 
 dependencies {
@@ -29,7 +34,13 @@ gradlePlugin {
     }
 }
 
-mavenPublishing {
-    coordinates(group.toString(), "aster-gradle-plugin", version.toString())
-    pom { description = "Fills @Inject fields of objects made with new, without calling Aster.inject()." }
+publishing {
+    publications.withType<MavenPublication>().configureEach {
+        if (name == "pluginMaven") {
+            artifactId = "aster-gradle-plugin"
+        }
+        pom {
+            description = "Fills @Inject fields of objects made with new, without calling Aster.inject()."
+        }
+    }
 }
