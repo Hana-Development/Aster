@@ -7,6 +7,7 @@ import org.hanayori.aster.plugin.Plugin;
 import org.hanayori.aster.schedule.Schedulers;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -17,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AsterLoader {
 
     private final Map<org.bukkit.plugin.Plugin, ComponentContainer> containers = new ConcurrentHashMap<>();
+    private final Set<org.bukkit.plugin.Plugin> disabling = ConcurrentHashMap.newKeySet();
     private ComponentContainer root;
 
     /**
@@ -56,8 +58,11 @@ public class AsterLoader {
                 plugin.onPluginEnable();
             }
         } catch (RuntimeException e) {
-            containers.remove(plugin);
-            container.stop();
+            try {
+                container.stop();
+            } finally {
+                containers.remove(plugin);
+            }
             throw e;
         } finally {
             plugin.setEnabling(false);
@@ -73,22 +78,35 @@ public class AsterLoader {
      * @param plugin the disabling plugin
      */
     public void disable(Plugin plugin) {
-        ComponentContainer container = containers.remove(plugin);
-        if (container == null) {
+        ComponentContainer container = containers.get(plugin);
+        if (container == null || !disabling.add(plugin)) {
             return;
         }
 
-        if (container == root) {
-            containers.values().forEach(ComponentContainer::stop);
-            containers.clear();
-        }
-
         try {
-            plugin.onPluginDisable();
-        } finally {
-            plugin.closeBound();
-            container.stop();
             if (container == root) {
+                containers.forEach((child, childContainer) -> {
+                    if (childContainer != root) {
+                        try {
+                            childContainer.stop();
+                        } finally {
+                            containers.remove(child);
+                        }
+                    }
+                });
+            }
+
+            try {
+                plugin.onPluginDisable();
+            } finally {
+                plugin.closeBound();
+                container.stop();
+            }
+        } finally {
+            containers.remove(plugin);
+            disabling.remove(plugin);
+            if (container == root) {
+                containers.clear();
                 Schedulers.cancelAll();
                 root = null;
             }
