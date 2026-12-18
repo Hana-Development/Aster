@@ -7,6 +7,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -168,5 +169,64 @@ class ComponentContainerTest {
         ComponentContainer container = container();
         assertSame(container.get(Store.class), container.find(Store.class, null).orElseThrow());
         assertTrue(container.find(Left.class, null).isEmpty());
+    }
+
+    static final class StaticUtility {
+        @Inject
+        private static Store store;
+        @Inject
+        @Qualifier("disk")
+        private static Store disk;
+
+        private StaticUtility() {
+            throw new UnsupportedOperationException("utility class");
+        }
+    }
+
+    static class MixedConsumer {
+        @Inject
+        static Store staticStore;
+        @Inject
+        Store instanceStore;
+    }
+
+    @Test
+    void staticFieldsAreInjectedOnStartAndClearedOnStop() {
+        StaticUtility.store = null;
+        StaticUtility.disk = null;
+        ComponentContainer container = new ComponentContainer(null, null,
+            List.of(MemoryStore.class, DiskStore.class, StaticUtility.class));
+
+        assertTrue(container.find(StaticUtility.class, null).isEmpty());
+        assertNull(StaticUtility.store);
+        assertNull(StaticUtility.disk);
+
+        container.start();
+        assertSame(container.get(MemoryStore.class), StaticUtility.store);
+        assertSame(container.get(DiskStore.class), StaticUtility.disk);
+
+        container.stop();
+        assertNull(StaticUtility.store);
+        assertNull(StaticUtility.disk);
+
+        // re-starting re-injects static fields with fresh instances
+        container.start();
+        assertSame(container.get(MemoryStore.class), StaticUtility.store);
+        assertSame(container.get(DiskStore.class), StaticUtility.disk);
+        container.stop();
+    }
+
+    @Test
+    void instanceInjectionSkipsStaticFieldsAndStaticInjectionFillsThem() {
+        MixedConsumer.staticStore = null;
+        ComponentContainer container = container();
+
+        MixedConsumer consumer = container.injectFields(new MixedConsumer());
+        assertTrue(consumer.instanceStore instanceof MemoryStore);
+        assertNull(MixedConsumer.staticStore);
+
+        container.injectStaticFields(MixedConsumer.class);
+        assertSame(container.get(MemoryStore.class), MixedConsumer.staticStore);
+        MixedConsumer.staticStore = null;
     }
 }

@@ -22,4 +22,16 @@ public class Aster {
     public <T> @NotNull T inject(@NotNull T instance) {
         return AsterLoader.getContainer(AsterLoader.getPlugin(instance.getClass())).injectFields(instance);
     }
+
+    /**
+     * Fills the static {@code @Inject} fields declared on {@code type}, from the container of the plugin whose jar
+     * provides it. Classes in the plugin's scanned package have their static {@code @Inject} fields filled
+     * automatically on container start.
+     *
+     * @param type the class whose static {@code @Inject} fields to fill
+     * @throws IllegalStateException if that plugin is not an Aster plugin
+     */
+    public void inject(@NotNull Class<?> type) {
+        AsterLoader.getContainer(AsterLoader.getPlugin(type)).injectStaticFields(type);
+    }
 }

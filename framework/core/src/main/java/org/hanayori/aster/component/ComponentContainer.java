@@ -45,6 +45,7 @@ public final class ComponentContainer {
     private final Plugin plugin;
     private final @Nullable ComponentContainer parent;
     private final List<Definition> definitions;
+    private final List<Class<?>> staticTargets;
     private final List<Definition> created = new ArrayList<>();
     private final Set<Definition> creating = new HashSet<>();
     private boolean started;
@@ -61,9 +62,16 @@ public final class ComponentContainer {
 
     // plugin is null only in tests
     ComponentContainer(Plugin plugin, @Nullable ComponentContainer parent, List<Class<?>> types) {
+        this(plugin, parent, new ScanResult(
+            types.stream().filter(type -> SCANNED.stream().anyMatch(type::isAnnotationPresent)).toList(),
+            types.stream().filter(ComponentContainer::hasStaticInject).toList()));
+    }
+
+    private ComponentContainer(Plugin plugin, @Nullable ComponentContainer parent, ScanResult scanned) {
         this.plugin = plugin;
         this.parent = parent;
-        this.definitions = definitions(types);
+        this.definitions = definitions(scanned.components());
+        this.staticTargets = scanned.staticTargets();
     }
 
     /**
@@ -163,6 +171,9 @@ public final class ComponentContainer {
         if (this.plugin != null) {
             this.injectFields(this.plugin);
         }
+        for (Class<?> target : this.staticTargets) {
+            this.injectStaticFields(target);
+        }
 
         List<Object> instances = this.created.stream().map(definition -> definition.instance).toList();
         if (this.plugin != null) {
@@ -202,6 +213,9 @@ public final class ComponentContainer {
             }
         }
 
+        for (Class<?> target : this.staticTargets) {
+            clearStaticFields(target);
+        }
         this.created.forEach(definition -> definition.instance = null);
         this.created.clear();
         this.started = false;
@@ -218,7 +232,7 @@ public final class ComponentContainer {
     public synchronized <T> @NotNull T injectFields(@NotNull T instance) {
         for (Class<?> current = instance.getClass(); current != null && current != Object.class; current = current.getSuperclass()) {
             for (Field field : current.getDeclaredFields()) {
-                if (!field.isAnnotationPresent(Inject.class)) {
+                if (Modifier.isStatic(field.getModifiers()) || !field.isAnnotationPresent(Inject.class)) {
                     continue;
                 }
                 try {
@@ -230,6 +244,40 @@ public final class ComponentContainer {
             }
         }
         return instance;
+    }
+
+    /**
+     * Fills the static {@code @Inject} fields declared on {@code type}. Without a container at hand, use
+     * {@link org.hanayori.aster.Aster#inject(Class)}.
+     *
+     * @param type the class whose static {@code @Inject} fields to fill
+     */
+    public synchronized void injectStaticFields(@NotNull Class<?> type) {
+        for (Field field : type.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers()) || !field.isAnnotationPresent(Inject.class)) {
+                continue;
+            }
+            try {
+                field.setAccessible(true);
+                field.set(null, this.get(field.getType(), qualifier(field)));
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("Failed to inject " + field, e);
+            }
+        }
+    }
+
+    private static void clearStaticFields(Class<?> type) {
+        for (Field field : type.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers()) || !field.isAnnotationPresent(Inject.class)) {
+                continue;
+            }
+            try {
+                field.setAccessible(true);
+                field.set(null, null);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("Failed to clear " + field, e);
+            }
+        }
     }
 
     private @Nullable Definition definition(Class<?> type, @Nullable String name) {
@@ -400,16 +448,21 @@ public final class ComponentContainer {
             element.isAnnotationPresent(Service.class), factory != null, method, owner);
     }
 
+    private record ScanResult(List<Class<?>> components, List<Class<?>> staticTargets) {
+    }
+
     /**
-     * @return the component classes in the package of each anchor and below, in its jar, anchor by anchor, minus
-     * those whose {@link PluginDepend} plugins are not enabled
+     * @return the component classes and classes with static {@code @Inject} fields in the package of each anchor and
+     * below, in its jar, anchor by anchor, minus those whose {@link PluginDepend} plugins are not enabled
      */
-    private static List<Class<?>> scan(JavaPlugin plugin, Class<?>... anchors) {
-        Set<Class<?>> types = new LinkedHashSet<>();
+    private static ScanResult scan(JavaPlugin plugin, Class<?>... anchors) {
+        Set<Class<?>> components = new LinkedHashSet<>();
+        Set<Class<?>> staticTargets = new LinkedHashSet<>();
         for (Class<?> anchor : anchors) {
             String prefix = anchor.getPackageName().replace('.', '/') + "/";
 
-            List<Class<?>> found = new ArrayList<>();
+            List<Class<?>> foundComponents = new ArrayList<>();
+            List<Class<?>> foundStatic = new ArrayList<>();
             try (JarFile jar = new JarFile(new File(anchor.getProtectionDomain().getCodeSource().getLocation().toURI()))) {
                 for (JarEntry entry : Collections.list(jar.entries())) {
                     String name = entry.getName();
@@ -424,19 +477,39 @@ public final class ComponentContainer {
                         continue;
                     }
 
-                    if (SCANNED.stream().anyMatch(type::isAnnotationPresent) && !type.isInterface()
-                        && !Modifier.isAbstract(type.getModifiers()) && dependsMet(plugin, type)) {
-                        found.add(type);
+                    if (type.isInterface() || !dependsMet(plugin, type)) {
+                        continue;
+                    }
+                    if (!Modifier.isAbstract(type.getModifiers()) && SCANNED.stream().anyMatch(type::isAnnotationPresent)) {
+                        foundComponents.add(type);
+                    }
+                    if (hasStaticInject(type)) {
+                        foundStatic.add(type);
                     }
                 }
             } catch (Exception e) {
                 throw new IllegalStateException("Failed to scan components of " + plugin.getName(), e);
             }
 
-            found.sort(Comparator.comparing(Class::getName));
-            types.addAll(found);
+            foundComponents.sort(Comparator.comparing(Class::getName));
+            foundStatic.sort(Comparator.comparing(Class::getName));
+            components.addAll(foundComponents);
+            staticTargets.addAll(foundStatic);
         }
-        return List.copyOf(types);
+        return new ScanResult(List.copyOf(components), List.copyOf(staticTargets));
+    }
+
+    private static boolean hasStaticInject(Class<?> type) {
+        try {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) && field.isAnnotationPresent(Inject.class)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (LinkageError e) {
+            return false;
+        }
     }
 
     private static boolean dependsMet(JavaPlugin plugin, Class<?> type) {

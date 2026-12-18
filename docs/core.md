@@ -42,7 +42,7 @@ falls back to Aster's own container for types it doesn't define.
 | `@Singleton(binds = ...)` | Like `@Bean`, but injectable only as `binds` when given |
 | `@Factory(binds = ...)` | New instance per injection; gets `@Inject` fields but no lifecycle/processors |
 | `@Configuration` | Class whose `@Bean`/`@Singleton`/`@Factory` methods provide components (parameters are injected) |
-| `@Inject` | On a field: fill it with the component of its type |
+| `@Inject` | On a field (instance or `static`): fill it with the component of its type. Static `@Inject` fields on any scanned class (such as `@UtilityClass`) are filled on enable and cleared on disable |
 | `@Qualifier("name")` | Name a component, or request one by name at an injection point |
 | `@Primary` | Picked when several components match |
 | `@DependsOn({...})` | Create these first (and destroy them after) without taking them in the constructor |
@@ -76,7 +76,8 @@ public class Beans {
 - `get(type)`, `get(type, name)` — the component, created if needed (main thread only). Throws if missing/ambiguous.
 - `find(type, name)` — `Optional`, e.g. for `@PluginDepend` components.
 - `getAll(type)` / `createAll(type)` — every component of a type (created ones / creating missing singletons).
-- `injectFields(instance)` — fill `@Inject` fields of an object you `new`'d.
+- `injectFields(instance)` — fill instance `@Inject` fields of an object you `new`'d.
+- `injectStaticFields(type)` — fill static `@Inject` fields declared on a class.
 
 ### ComponentProcessor
 
