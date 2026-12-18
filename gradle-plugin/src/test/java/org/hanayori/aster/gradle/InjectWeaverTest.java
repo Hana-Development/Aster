@@ -40,4 +40,16 @@ class InjectWeaverTest {
             assertNull(InjectWeaver.weave(in.readAllBytes()));
         }
     }
+
+    static final class StaticOnlySample {
+        @org.hanayori.aster.component.Inject
+        private static Object service;
+    }
+
+    @Test
+    void skipsClassesWithOnlyStaticInject() throws Exception {
+        try (InputStream in = StaticOnlySample.class.getResourceAsStream("InjectWeaverTest$StaticOnlySample.class")) {
+            assertNull(InjectWeaver.weave(in.readAllBytes()));
+        }
+    }
 }

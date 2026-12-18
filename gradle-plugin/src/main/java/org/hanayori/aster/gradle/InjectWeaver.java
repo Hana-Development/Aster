@@ -55,10 +55,11 @@ final class InjectWeaver implements Action<Task> {
         ClassNode node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
 
-        // components and the main class are created and injected by their container
+        // components and the main class are created and injected by their container;
+        // static @Inject fields are injected by the container on start, not on construction
         if ((node.access & Opcodes.ACC_INTERFACE) != 0 || PLUGIN.equals(node.superName)
             || COMPONENTS.stream().anyMatch(component -> has(node.visibleAnnotations, component))
-            || node.fields.stream().noneMatch(field -> has(field.visibleAnnotations, INJECT))
+            || node.fields.stream().noneMatch(field -> (field.access & Opcodes.ACC_STATIC) == 0 && has(field.visibleAnnotations, INJECT))
             || callsInject(node)) {
             return null;
         }
