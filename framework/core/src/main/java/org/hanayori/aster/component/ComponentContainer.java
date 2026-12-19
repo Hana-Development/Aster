@@ -48,6 +48,8 @@ public final class ComponentContainer {
     private final List<Class<?>> staticTargets;
     private final List<Definition> created = new ArrayList<>();
     private final Set<Definition> creating = new HashSet<>();
+    // Folia and Canvas enable plugins on the server thread, before the global region exists
+    private final Thread enablingThread = Thread.currentThread();
     private boolean started;
 
     /**
@@ -299,7 +301,8 @@ public final class ComponentContainer {
 
     private Object create(Definition definition) {
         // @PostInit and listener registration must not run on an async or region thread
-        if (this.plugin != null && !definition.factory && !Bukkit.isGlobalTickThread()) {
+        if (this.plugin != null && !definition.factory && !Bukkit.isGlobalTickThread()
+            && Thread.currentThread() != this.enablingThread) {
             throw new IllegalStateException("Component " + definition + " must be created on the main thread, "
                 + "get it there first or make it a @Service");
         }

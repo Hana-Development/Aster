@@ -1,9 +1,14 @@
 package org.hanayori.aster.component;
 
+import org.bukkit.Bukkit;
+import org.hanayori.aster.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -228,5 +233,23 @@ class ComponentContainerTest {
         container.injectStaticFields(MixedConsumer.class);
         assertSame(container.get(MemoryStore.class), MixedConsumer.staticStore);
         MixedConsumer.staticStore = null;
+    }
+
+    // Folia and Canvas enable plugins before the global region exists, so no thread is the global one yet
+    @Test
+    void singletonsAreCreatedOnTheEnablingThreadOnly() {
+        ComponentContainer container = new ComponentContainer(Mockito.mock(Plugin.class), null, List.of(Task.class, DiskStore.class));
+
+        assertTrue(getOffGlobalThread(container, Runnable.class) instanceof Task);
+        CompletableFuture<Object> other = CompletableFuture.supplyAsync(() -> getOffGlobalThread(container, DiskStore.class));
+        assertTrue(assertThrows(Exception.class, other::get).getCause() instanceof IllegalStateException);
+    }
+
+    private static Object getOffGlobalThread(ComponentContainer container, Class<?> type) {
+        // static mocks only apply to the thread that opened them
+        try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::isGlobalTickThread).thenReturn(false);
+            return container.get(type);
+        }
     }
 }
