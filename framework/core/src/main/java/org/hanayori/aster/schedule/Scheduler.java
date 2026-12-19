@@ -19,6 +19,18 @@ public interface Scheduler {
         });
     }
 
+    /**
+     * Runs the task immediately if the caller is already on this scheduler's thread, otherwise schedules it like
+     * {@link #run(Runnable)}. A task that runs immediately throws to the caller.
+     */
+    default CompletableFuture<Void> execute(Runnable task) {
+        if (!this.isCurrentThread()) {
+            return this.run(task);
+        }
+        task.run();
+        return CompletableFuture.completedFuture(null);
+    }
+
     @Nullable ScheduledTask runLater(Runnable task, long delay);
 
     @Nullable ScheduledTask runTimer(Runnable task, long delay, long interval);

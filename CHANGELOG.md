@@ -2,6 +2,11 @@
 
 All notable changes to Aster will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `Scheduler.execute(Runnable)`: runs the task immediately when already on the scheduler's thread, otherwise schedules it.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

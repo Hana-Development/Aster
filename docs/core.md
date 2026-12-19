@@ -140,7 +140,10 @@ database repositories).
 ## Scheduling — `org.hanayori.aster.schedule`
 
 Folia-safe schedulers. Each `Scheduler` has `isCurrentThread()`, `schedule(Callable)` → `CompletableFuture`,
-`run(Runnable)`, `runLater(task, delayTicks)`, `runTimer(task, delay, interval)`.
+`run(Runnable)`, `execute(Runnable)`, `runLater(task, delayTicks)`, `runTimer(task, delay, interval)`.
+
+`run` always queues the task. `execute` runs it immediately when the caller is already on the right thread, and queues
+it otherwise.
 
 ```java
 Schedulers.getGlobalScheduler()
