@@ -32,6 +32,8 @@ tasks {
 
     processResources {
         val props = mapOf("version" to version)
+        // expand isn't tracked, so without this a version bump keeps the old file
+        inputs.properties(props)
         filesMatching("paper-plugin.yml") {
             expand(props)
         }
