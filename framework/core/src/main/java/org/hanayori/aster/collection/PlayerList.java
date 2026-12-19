@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -20,7 +21,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class PlayerList {
 
-    private final Set<UUID> players = new HashSet<>();
+    private final Set<UUID> players = ConcurrentHashMap.newKeySet();
 
     public int count() {
         return this.players.size();

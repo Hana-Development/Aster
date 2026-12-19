@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
@@ -18,7 +19,7 @@ import java.util.function.Function;
 
 public class PlayerMap<T> {
 
-    private final Map<UUID, T> players = new HashMap<>();
+    private final Map<UUID, T> players = new ConcurrentHashMap<>();
 
     public int count() {
         return this.players.size();

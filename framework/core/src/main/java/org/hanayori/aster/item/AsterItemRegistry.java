@@ -10,13 +10,13 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class AsterItemRegistry implements Listener {
 
-    private final Map<String, AsterItem> itemMap = new HashMap<>();
-    private final Map<String, AsterItem.Action> actionMap = new HashMap<>();
+    private final Map<String, AsterItem> itemMap = new ConcurrentHashMap<>();
+    private final Map<String, AsterItem.Action> actionMap = new ConcurrentHashMap<>();
 
     public AsterItemRegistry(@NotNull JavaPlugin plugin) {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);

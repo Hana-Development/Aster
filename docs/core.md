@@ -213,6 +213,9 @@ Initializes PacketEvents; modules depend on it via `@DependsOn(PacketService.cla
 
 - `PlayerList` — set of players by UUID: `add/remove/contains/random/forEach/filter/stream/purgeOffline`.
 - `PlayerMap<T>` — map keyed by player UUID with the usual map operations plus `random`, `filter`, `purgeOffline`.
+  Values can't be `null`.
+
+Both are safe to use from several threads.
 
 ## Utilities — `org.hanayori.aster.util`
 
