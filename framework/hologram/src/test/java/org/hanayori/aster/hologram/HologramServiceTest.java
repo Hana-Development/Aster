@@ -1,5 +1,8 @@
 package org.hanayori.aster.hologram;
 
+import com.github.retrooper.packetevents.event.PacketSendEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityMetadata;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSpawnEntity;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockito.Mockito;
 
 import java.util.function.BooleanSupplier;
 
@@ -73,6 +77,20 @@ class HologramServiceTest extends AsterTest {
         this.player.teleport(new Location(this.world, 0, 64, 0));
         tick(20);
         assertFalse(this.hologram.isViewer(this.player));
+    }
+
+    @Test
+    void spawnsAgainAfterARespawnPacket() {
+        this.hologram.spawn();
+        await(() -> packets(this.player, WrapperPlayServerSpawnEntity.class).size() == 1);
+
+        User user = Mockito.mock(User.class);
+        Mockito.when(user.getUUID()).thenReturn(this.player.getUniqueId());
+        PacketSendEvent event = Mockito.mock(PacketSendEvent.class);
+        Mockito.when(event.getPacketType()).thenReturn(PacketType.Play.Server.RESPAWN);
+        Mockito.when(event.getUser()).thenReturn(user);
+        this.service.onPacketSend(event);
+        await(() -> packets(this.player, WrapperPlayServerSpawnEntity.class).size() == 2);
     }
 
     @Test
